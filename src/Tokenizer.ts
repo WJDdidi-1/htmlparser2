@@ -564,6 +564,11 @@ export default class Tokenizer {
         }
 
         this.cbs.onopentagname(this.sectionStart, this.index);
+        // A callback may have reset the tokenizer; resume at its next input's start.
+        if (this.index === 0) {
+            this.index = -1;
+            return;
+        }
         this.sectionStart = -1;
         this.state = State.BeforeAttributeName;
         this.stateBeforeAttributeName(c);

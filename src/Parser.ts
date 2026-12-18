@@ -422,6 +422,8 @@ export class Parser implements Callbacks {
             ) {
                 this.popElement(true);
             }
+            // A callback may have reset the parser.
+            if (this.buffers.length === 0) return;
         }
         if (!this.isVoidElement(name)) {
             this.stack.push(name);

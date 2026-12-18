@@ -34,6 +34,27 @@ function tagEvents(html: string): string[] {
     return events;
 }
 
+// Record tag, text and end events in the order they are emitted.
+function recordEvents(events: string[]): Partial<Handler> {
+    return {
+        onopentagname(name) {
+            events.push(`opentagname ${name}`);
+        },
+        onopentag(name) {
+            events.push(`opentag ${name}`);
+        },
+        onclosetag(name, isImplied) {
+            events.push(`closetag ${name} ${isImplied}`);
+        },
+        ontext(text) {
+            events.push(`text ${text}`);
+        },
+        onend() {
+            events.push("end");
+        },
+    };
+}
+
 describe("API", () => {
     it("should preserve prototype-named attributes", () => {
         const onopentag = vi.fn<Handler["onopentag"]>();
@@ -493,6 +514,26 @@ describe("API", () => {
         });
         parser.write("<a><b><c></a>");
         expect(closed).toStrictEqual(["c"]);
+    });
+
+    it("should drop the pending tag after reset in an implied close", () => {
+        const events: string[] = [];
+        const handler = recordEvents(events);
+        const parser = new Parser({
+            ...handler,
+            onclosetag(name, isImplied) {
+                handler.onclosetag?.(name, isImplied);
+                if (name === "li") parser.reset();
+            },
+        });
+        parser.write("<ul><li><li>");
+        expect(events.at(-1)).toBe("closetag li true");
+
+        const fresh: string[] = [];
+        new Parser(recordEvents(fresh)).end("<b>x</b>");
+        events.length = 0;
+        parser.end("<b>x</b>");
+        expect(events).toStrictEqual(fresh);
     });
 
     it("should support custom tokenizer", () => {
